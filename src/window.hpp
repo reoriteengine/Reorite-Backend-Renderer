@@ -1,0 +1,95 @@
+#pragma once
+
+#define SDL_MAIN_HANDLED
+#include <SDL2/SDL.h>
+#include <SDL2/SDL_image.h>
+#include <SDL2/SDL_ttf.h>
+#include <string>
+
+#include "helper.hpp"
+// #include "lib/initializer.hpp"
+// #include "lib/saveload.hpp"
+
+inline SDL_Event e;
+
+namespace Reorite{
+    class Start /*: private ReoriteInit*/{
+    private:
+        static bool INIT(/*bool& loadConfig, bool& saveConfig*/){
+            /*bool REOINIT = ReoriteInit::Initializer();
+            if(!REOINIT){
+                Reorite::msgBoxA("Initialization Process Failed");
+                return REOINIT;
+            }
+            
+            if(loadConfig) ReoriteSystem::Load();
+            if(saveConfig) ReoriteSystem::Save(); */
+
+            if(SDL_Init(SDL_INIT_VIDEO) != 0){
+                Reorite::msgBoxA(SDL_GetError());
+                return false;
+            }
+
+            if((IMG_Init(IMG_INIT_PNG) & IMG_INIT_PNG) == 0){
+                Reorite::errorCleanup(IMG_GetError());
+                return false;
+            }
+
+            if(TTF_Init() == -1){
+                Reorite::errorCleanup(TTF_GetError());
+                return false;
+            }
+
+            return true;
+        }
+    public:
+        static bool Init(bool saveConfig = true, bool loadConfig = false){ /* Initialize All Functions & Return True if init successes! */
+            if(!Reorite::Start::INIT(loadConfig, saveConfig)){
+                return false;
+            }
+
+            window = SDL_CreateWindow(Reorite::Window::name.c_str(), SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, Reorite::Window::width, Reorite::Window::height, SDL_WINDOW_SHOWN);
+            if(!window){
+                Reorite::errorCleanup("Window Creation Failed");
+                return false;
+            }
+
+            renderer = SDL_CreateRenderer(window, -1, (Reorite::System::GPU ? SDL_RENDERER_ACCELERATED : SDL_RENDERER_SOFTWARE) | (Reorite::System::Vsync ? SDL_RENDERER_PRESENTVSYNC : 0));
+            if(!renderer){
+                Reorite::errorCleanup("Renderer Failed", window);
+                return false;
+            }
+
+            return true;
+        }
+    };
+
+    static void cleanup(){ /* Standard Cleanup, If you have Condition where Code can error or return false use `Reorite::errorCleanup()` function */
+        SDL_DestroyRenderer(renderer);
+        SDL_DestroyWindow(window);
+        renderer =nullptr;
+        window = nullptr;
+        TTF_Quit();
+        IMG_Quit();
+        SDL_Quit();
+    }
+
+    static bool Running(){ // Main Running Loop
+        while(SDL_PollEvent(&e)) if(e.type == SDL_QUIT) return false;
+
+        return true;
+    }
+
+    static void Update(){ // Update Window(SHOULD BE IN RENDERING LOOP!)
+        // Clamp Color
+        Reorite::Color::colorR = SDL_clamp(Reorite::Color::colorR, 0, 255);
+        Reorite::Color::colorG = SDL_clamp(Reorite::Color::colorG, 0, 255);
+        Reorite::Color::colorB = SDL_clamp(Reorite::Color::colorB, 0, 255);
+        Reorite::Color::Alpha  = SDL_clamp(Reorite::Color::Alpha, 0, 255);
+        SDL_SetRenderDrawColor(renderer, Reorite::Color::colorR, Reorite::Color::colorG, Reorite::Color::colorB, Reorite::Color::Alpha);
+        SDL_RenderClear(renderer);
+    }
+    static void Render(){ /* Render Window(SHOULD BE IN RENDERING LOOP!) */
+        SDL_RenderPresent(renderer);
+    }
+}
